@@ -1,0 +1,5 @@
+system_id,name,climate,dc_kw,tilt,azimuth,rows,irradiance_col,irr_valid_frac,irr_max,has_ac_power,has_ambient,has_module_temp
+1332,NREL Parking Garage,BSk,1153.488,60.0,180.0,5760,,,,False,False,False
+1332,NREL Parking Garage,BSk,1153.488,16.77,180.0,5760,,,,False,False,False
+4,NREL x-Si -1,BSk,1.0,40.0,180.0,1440,poa_irradiance__313,0.61,1028.0,True,True,True
+10,NREL CIS -1,BSk,1.12,40.0,180.0,1440,poa_irradiance__421,0.61,1032.0,True,True,True
