@@ -1,0 +1,27 @@
+﻿# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+# Node
+node_modules/
+dist/
+# Secrets (never commit)
+.env
+*.pem
+# Large data and models
+ml/datasets/raw/
+ml/datasets/processed/
+ml/datasets/train/
+ml/datasets/test/
+ml/model_registry/*.pkl
+ml/model_registry/*.pt
+storage/panel_images/*
+storage/scan_results/*
+storage/reports/*
+!storage/*/.gitkeep
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
