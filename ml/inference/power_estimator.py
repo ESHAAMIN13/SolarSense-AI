@@ -1,8 +1,8 @@
 ﻿"""
-SolarSense AI - power estimator (Phase 1, Step 3)
+SolarSense AI - power estimator (Phase 1)
 
 Physics-based ESTIMATE of AC power for a fixed-tilt PV system.
-Inputs: system specs + weather (cloud, temperature, wind) + dust (soiling) loss.
+Inputs: system specs + weather (cloud, temperature, wind) + dust (soiling) loss + system losses.
 Weather values are passed in by the caller, so ANY weather provider can be plugged in later.
 This is an estimate, not a measured value.
 """
@@ -18,7 +18,7 @@ def estimate_power(
     latitude, longitude, altitude_m, timezone,
     dc_kw, tilt_deg, azimuth_deg, date,
     cloud_cover_pct=0.0, temp_air_c=25.0, wind_ms=2.0, soiling_loss_pct=0.0,
-    gamma_pdc=-0.004, inverter_efficiency=0.96,
+    system_losses_pct=14.0, gamma_pdc=-0.004, inverter_efficiency=0.96,
 ):
     """Return a DataFrame (hourly) with ghi_W_m2 and ac_power_kW for one day."""
     location = Location(latitude, longitude, tz=timezone, altitude=altitude_m)
@@ -45,11 +45,14 @@ def estimate_power(
     system = PVSystem(
         arrays=[array],
         inverter_parameters={"pdc0": dc_kw * 1000, "eta_inv_nom": inverter_efficiency},
+        # all pvlib default losses switched off: we apply an explicit, visible loss below
+        losses_parameters=dict(soiling=0, shading=0, snow=0, mismatch=0, wiring=0,
+                               connections=0, lid=0, nameplate_rating=0, age=0, availability=0),
     )
     mc = ModelChain.with_pvwatts(system, location)
     mc.run_model(weather)
 
-    ac_kw = (mc.results.ac / 1000) * (1 - soiling_loss_pct / 100.0)   # dust loss applied here
+    ac_kw = (mc.results.ac / 1000) * (1 - system_losses_pct / 100.0) * (1 - soiling_loss_pct / 100.0)
     return pd.DataFrame({"ghi_W_m2": ghi.round(0), "ac_power_kW": ac_kw.round(2)})
 
 

@@ -1,10 +1,10 @@
 ﻿"""
 SolarSense AI - validation of the pvlib estimator on PVDAQ system 10092 (Tucson, AZ), year 2023.
 
-Compares our CLEAR-SKY estimate with the REAL measured daily energy.
-There is no irradiance sensor, so we cannot model clouds for this system.
-Idea: on clear days, real output should be close to our clear-sky estimate.
-Days with the highest real/estimate ratio are the clearest days.
+Compares our estimate (with NO system losses) against REAL measured daily energy.
+There is no irradiance sensor, so clouds cannot be modelled for this system.
+The clearest days are the ones with the highest real/estimate ratio.
+Then we test what system-loss percentage would make the estimate match reality.
 """
 import sys
 from pathlib import Path
@@ -27,24 +27,27 @@ df = df[["date", "actual_kwh"]]
 
 est = []
 for d in df["date"]:
-    r = estimate_power(**SITE, date=d, cloud_cover_pct=0, soiling_loss_pct=0)
+    r = estimate_power(**SITE, date=d, cloud_cover_pct=0, soiling_loss_pct=0, system_losses_pct=0)
     est.append(r["ac_power_kW"].sum())      # hourly steps -> kWh
-df["clear_sky_est_kwh"] = est
-df["ratio"] = df["actual_kwh"] / df["clear_sky_est_kwh"]
+df["clear_sky_no_loss_kwh"] = est
 df["month"] = pd.to_datetime(df["date"]).dt.month
+
+# Clearest days are found WITHOUT assuming any loss (ratio of real to no-loss estimate)
+raw_ratio = df["actual_kwh"] / df["clear_sky_no_loss_kwh"]
+clear = raw_ratio >= raw_ratio.quantile(0.90)          # clearest 10% of days
+df["raw_ratio"] = raw_ratio
 df.to_csv(OUT, index=False)
 
-clear_days = df[df["ratio"] >= df["ratio"].quantile(0.90)]   # clearest 10% of days
-print(f"Days compared: {len(df)}")
-print(f"Total real energy 2023:      {df['actual_kwh'].sum():8.0f} kWh")
-print(f"Total clear-sky estimate:    {df['clear_sky_est_kwh'].sum():8.0f} kWh (upper bound)")
+print(f"Days compared: {len(df)} | clearest 10%: {int(clear.sum())} days")
+print(f"Real energy 2023: {df['actual_kwh'].sum():.0f} kWh")
 print()
-print("Ratio real / clear-sky estimate (1.00 = estimate matches reality):")
-print(f"  clearest 10% of days: median {clear_days['ratio'].median():.2f}, "
-      f"range {clear_days['ratio'].min():.2f} to {clear_days['ratio'].max():.2f}")
-print(f"  all days:             median {df['ratio'].median():.2f}")
+print("What if the system losses were X%? (ratio = real / estimate on the clearest days)")
+print("  losses%   median ratio   (1.00 = estimate matches reality)")
+for loss in [14, 10, 6, 3, 0]:
+    r = (df.loc[clear, "actual_kwh"] / (df.loc[clear, "clear_sky_no_loss_kwh"] * (1 - loss / 100))).median()
+    print(f"  {loss:5d}      {r:6.2f}")
 print()
-print("90th percentile of the ratio by month (= clearest days of each month):")
-print(df.groupby("month")["ratio"].quantile(0.9).round(2).to_string())
+print("Clearest-day ratio vs ideal no-loss estimate, by month (low in summer = heat losses):")
+print(df.groupby("month")["raw_ratio"].quantile(0.9).round(2).to_string())
 print()
 print("Saved:", OUT)

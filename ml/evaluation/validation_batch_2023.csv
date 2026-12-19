@@ -1,0 +1,8 @@
+system_id,name,climate,dc_kw,tilt,azimuth,days,clear_day_ratio_no_loss,implied_loss_pct
+10577,Pvoutput.org Ridgecrest Home,Bwk,4.2,18.0,180.0,352,1.045,-4.5
+10996,Pvoutput.org PVBaller,Bsk,5.015,18.0,135.0,359,0.836,16.4
+11975,Pvoutput.org Jerold V. Pueblo West,Bsk,12.6,25.9,180.0,365,1.181,-18.1
+10131,Pvoutput.org Larry Blakesley,Bsk,9.84,0.0,180.0,365,1.186,-18.6
+11630,Pvoutput.org schmitt home,Bsk,12.54,1.0,270.0,365,1.41,-41.0
+10517,Pvoutput.org ZzPV,Bsk,7.98,24.0,180.0,365,1.062,-6.2
+11276,Pvoutput.org The Meal,Bsk,8.96,28.0,180.0,312,0.889,11.1
