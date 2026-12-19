@@ -30,7 +30,7 @@ def estimate_power(
     # Cloud effect on GHI (Kasten-Czeplak empirical relation), then split into dni/dhi
     c = cloud_cover_pct / 100.0
     ghi = clear["ghi"] * (1 - 0.75 * c ** 3.4)
-    split = irradiance.erbs(ghi, solpos["zenith"], times.dayofyear)
+    split = irradiance.erbs(ghi, solpos["zenith"], times.day_of_year)
     weather = pd.DataFrame(
         {"ghi": ghi, "dni": split["dni"], "dhi": split["dhi"],
          "temp_air": temp_air_c, "wind_speed": wind_ms},
