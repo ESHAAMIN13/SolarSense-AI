@@ -1,9 +1,12 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, Response
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app.api.dependencies.auth import get_current_user
 from app.api.dependencies.db import get_db
 from app.database.repositories.solar_systems import SolarSystemRepository
-from app.modules.solar_systems import service
+from app.modules.solar_systems import estimate_service, service
+from app.modules.solar_systems.estimate_schemas import EstimateResponse
 from app.modules.solar_systems.schemas import SolarSystemCreate, SolarSystemPublic, SolarSystemUpdate, to_public
 
 router = APIRouter(prefix="/solar-systems", tags=["solar-systems"])
@@ -56,3 +59,23 @@ async def delete(system_id: str, user: dict = Depends(get_current_user),
     if not await service.delete_system(repo, user["_id"], system_id):
         raise NOT_FOUND
     return Response(status_code=204)
+
+@router.get("/{system_id}/estimate", response_model=EstimateResponse)
+async def estimate(
+    system_id: str,
+    day: date = Query(alias="date"),
+    cloud_cover_pct: float = Query(0, ge=0, le=100),
+    temp_air_c: float = Query(25, ge=-40, le=60),
+    wind_ms: float = Query(2, ge=0, le=30),
+    soiling_loss_pct: float = Query(0, ge=0, le=80),
+    system_losses_pct: float = Query(14, ge=0, le=60),
+    user: dict = Depends(get_current_user),
+    repo: SolarSystemRepository = Depends(get_repo),
+):
+    """Physics-based ESTIMATE of one day's output for one of your systems. Not a measured value."""
+    system = await service.get_system(repo, user["_id"], system_id)
+    if system is None:
+        raise NOT_FOUND
+    return await estimate_service.run_estimate(
+        system, day, cloud_cover_pct=cloud_cover_pct, temp_air_c=temp_air_c, wind_ms=wind_ms,
+        soiling_loss_pct=soiling_loss_pct, system_losses_pct=system_losses_pct)

@@ -6,5 +6,8 @@ pymongo
 argon2-cffi
 pyjwt
 tzdata
+pvlib
+pandas
+numpy
 pytest
 httpx
