@@ -1,10 +1,11 @@
 ﻿"""
 Runs against a REAL MongoDB, but only on purpose and only in a database whose name ends with _test.
-How to run (PowerShell, inside backend/):
+How to run (PowerShell, inside backend/, in a NEW terminal):
     $env:RUN_INTEGRATION="1"; $env:MONGODB_DB="solarsense_test"
     python -m pytest tests/integration -q
     Remove-Item Env:RUN_INTEGRATION, Env:MONGODB_DB
-The test database is dropped at the end. Your real database is never touched.
+At the end all documents in the test collections are deleted. Your real database is never touched.
+(The database user has no dropDatabase right, which is good, so the empty database itself stays.)
 """
 import os
 import uuid
@@ -19,6 +20,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1",
 SYSTEM = {"name": "Home roof", "latitude": 28.42, "longitude": 70.30, "timezone": "Asia/Karachi",
           "dc_capacity_kw": 5.0, "tilt_deg": 28, "azimuth_deg": 180}
 PASSWORD = "a-long-test-password"
+TEST_COLLECTIONS = ("users", "solar_systems")
 
 
 def new_user(c):
@@ -51,4 +53,6 @@ def test_isolation_on_real_mongodb():
             assert mine["name"] == "Home roof"
             assert c.post("/api/v1/auth/register", json={"email": email_a.upper(), "password": PASSWORD}).status_code == 409
     finally:
-        MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000).drop_database(s.mongodb_db)
+        client = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)
+        for name in TEST_COLLECTIONS:
+            client[s.mongodb_db][name].delete_many({})
