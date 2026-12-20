@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     jwt_access_expire_minutes: int = 15
     jwt_refresh_expire_days: int = 7
 
+    refresh_cookie_name: str = "refresh_token"
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Refresh cookie is sent over HTTPS only, except in local development."""
+        return self.app_env != "development"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

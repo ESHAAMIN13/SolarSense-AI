@@ -20,7 +20,8 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1",
 SYSTEM = {"name": "Home roof", "latitude": 28.42, "longitude": 70.30, "timezone": "Asia/Karachi",
           "dc_capacity_kw": 5.0, "tilt_deg": 28, "azimuth_deg": 180}
 PASSWORD = "a-long-test-password"
-TEST_COLLECTIONS = ("users", "solar_systems")
+TEST_COLLECTIONS = ("users", "solar_systems", "refresh_tokens")
+COOKIE = "refresh_token"
 
 
 def new_user(c):
@@ -28,6 +29,17 @@ def new_user(c):
     assert c.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}).status_code == 201
     token = c.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD}).json()["access_token"]
     return email, {"Authorization": f"Bearer {token}"}
+
+
+def set_cookie(c, value):
+    c.cookies.clear()
+    c.cookies.set(COOKIE, value, path="/api/v1/auth")
+
+
+def cleanup(s):
+    client = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)
+    for name in TEST_COLLECTIONS:
+        client[s.mongodb_db][name].delete_many({})
 
 
 def test_isolation_on_real_mongodb():
@@ -53,6 +65,35 @@ def test_isolation_on_real_mongodb():
             assert mine["name"] == "Home roof"
             assert c.post("/api/v1/auth/register", json={"email": email_a.upper(), "password": PASSWORD}).status_code == 409
     finally:
-        client = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)
-        for name in TEST_COLLECTIONS:
-            client[s.mongodb_db][name].delete_many({})
+        cleanup(s)
+
+
+def test_refresh_rotation_and_indexes_on_real_mongodb():
+    from app.config.settings import get_settings
+    from app.main import app
+
+    s = get_settings()
+    assert s.mongodb_db.endswith("_test"), "refusing to run: MONGODB_DB must end with _test"
+    try:
+        with TestClient(app) as c:
+            email = f"it-{uuid.uuid4().hex[:10]}@example.com"
+            c.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+            t1 = c.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD}).cookies.get(COOKIE)
+            assert t1
+
+            set_cookie(c, t1)
+            r2 = c.post("/api/v1/auth/refresh")
+            assert r2.status_code == 200
+            t2 = r2.cookies.get(COOKIE)
+            assert t2 and t2 != t1
+
+            set_cookie(c, t1)                                              # replay of a used token
+            assert c.post("/api/v1/auth/refresh").status_code == 401
+            set_cookie(c, t2)                                              # newest token is revoked as well
+            assert c.post("/api/v1/auth/refresh").status_code == 401
+
+        info = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)[s.mongodb_db]["refresh_tokens"].index_information()
+        assert info["token_hash_1"].get("unique") is True
+        assert info["expires_at_1"]["expireAfterSeconds"] == 0             # expired tokens are deleted by MongoDB
+    finally:
+        cleanup(s)

@@ -3,6 +3,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api.dependencies.db import get_db
 from app.core.authentication.security import decode_access_token
+from app.database.repositories.refresh_tokens import RefreshTokenRepository
 from app.database.repositories.users import UserRepository
 
 bearer = HTTPBearer(auto_error=False)
@@ -10,6 +11,10 @@ bearer = HTTPBearer(auto_error=False)
 
 def get_user_repo(db=Depends(get_db)) -> UserRepository:
     return UserRepository(db)
+
+
+def get_refresh_repo(db=Depends(get_db)) -> RefreshTokenRepository:
+    return RefreshTokenRepository(db)
 
 
 async def get_current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer),

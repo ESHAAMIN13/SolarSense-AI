@@ -1,3 +1,6 @@
 ﻿async def ensure_user_indexes(db) -> None:
     await db["users"].create_index("email", unique=True)
     await db["solar_systems"].create_index([("user_id", 1), ("created_at", -1)])
+    await db["refresh_tokens"].create_index("token_hash", unique=True)
+    await db["refresh_tokens"].create_index("family_id")
+    await db["refresh_tokens"].create_index("expires_at", expireAfterSeconds=0)     # MongoDB deletes expired tokens

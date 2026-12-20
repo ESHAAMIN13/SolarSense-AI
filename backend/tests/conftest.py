@@ -18,6 +18,11 @@ class FakeDeleteResult:
         self.deleted_count = deleted_count
 
 
+class FakeUpdateResult:
+    def __init__(self, modified_count):
+        self.modified_count = modified_count
+
+
 class FakeCursor:
     def __init__(self, docs):
         self.docs = docs
@@ -68,6 +73,14 @@ class FakeCollection:
                 return dict(d) if return_document == ReturnDocument.AFTER else before
         return None
 
+    async def update_many(self, flt, update):
+        n = 0
+        for d in self.docs:
+            if self._match(d, flt):
+                d.update(update["$set"])
+                n += 1
+        return FakeUpdateResult(n)
+
     async def delete_one(self, flt):
         for i, d in enumerate(self.docs):
             if self._match(d, flt):
@@ -78,7 +91,8 @@ class FakeCollection:
 
 class FakeDB:
     def __init__(self):
-        self.cols = {"users": FakeCollection(unique_field="email")}
+        self.cols = {"users": FakeCollection(unique_field="email"),
+                     "refresh_tokens": FakeCollection(unique_field="token_hash")}
 
     def __getitem__(self, name):
         return self.cols.setdefault(name, FakeCollection())
