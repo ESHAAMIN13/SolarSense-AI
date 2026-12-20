@@ -1,0 +1,54 @@
+﻿"""
+Runs against a REAL MongoDB, but only on purpose and only in a database whose name ends with _test.
+How to run (PowerShell, inside backend/):
+    $env:RUN_INTEGRATION="1"; $env:MONGODB_DB="solarsense_test"
+    python -m pytest tests/integration -q
+    Remove-Item Env:RUN_INTEGRATION, Env:MONGODB_DB
+The test database is dropped at the end. Your real database is never touched.
+"""
+import os
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from pymongo import MongoClient
+
+pytestmark = pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1",
+                                reason="set RUN_INTEGRATION=1 to run against a real database")
+
+SYSTEM = {"name": "Home roof", "latitude": 28.42, "longitude": 70.30, "timezone": "Asia/Karachi",
+          "dc_capacity_kw": 5.0, "tilt_deg": 28, "azimuth_deg": 180}
+PASSWORD = "a-long-test-password"
+
+
+def new_user(c):
+    email = f"it-{uuid.uuid4().hex[:10]}@example.com"
+    assert c.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD}).status_code == 201
+    token = c.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD}).json()["access_token"]
+    return email, {"Authorization": f"Bearer {token}"}
+
+
+def test_isolation_on_real_mongodb():
+    from app.config.settings import get_settings
+    from app.main import app
+
+    s = get_settings()
+    assert s.mongodb_db.endswith("_test"), "refusing to run: MONGODB_DB must end with _test"
+    try:
+        with TestClient(app) as c:            # starts the app: real client and real indexes
+            email_a, a = new_user(c)
+            _, b = new_user(c)
+
+            sid = c.post("/api/v1/solar-systems", json=SYSTEM, headers=a).json()["id"]
+            assert c.get(f"/api/v1/solar-systems/{sid}", headers=a).status_code == 200
+
+            assert c.get(f"/api/v1/solar-systems/{sid}", headers=b).status_code == 404
+            assert c.patch(f"/api/v1/solar-systems/{sid}", json={"name": "hacked"}, headers=b).status_code == 404
+            assert c.delete(f"/api/v1/solar-systems/{sid}", headers=b).status_code == 404
+            assert c.get("/api/v1/solar-systems", headers=b).json() == []
+
+            mine = c.get(f"/api/v1/solar-systems/{sid}", headers=a).json()
+            assert mine["name"] == "Home roof"
+            assert c.post("/api/v1/auth/register", json={"email": email_a.upper(), "password": PASSWORD}).status_code == 409
+    finally:
+        MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000).drop_database(s.mongodb_db)
