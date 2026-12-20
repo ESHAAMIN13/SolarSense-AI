@@ -10,3 +10,9 @@
 - Never run commands that print environment values or connection strings. Check lengths or counts instead.
 - .env.example must contain placeholders only. A real connection string was committed there once (commit 278cace); that Atlas password has since been changed.
 - If port 8123 shows old endpoints, an old server process is still running. Check with Get-NetTCPConnection.
+
+## Open security items (2026-12-21)
+- No login rate limiting yet: an attacker can try passwords without a limit. Must be added before any public launch.
+- No email verification and no password reset yet.
+- Two browser tabs sending the same refresh token at the same time can log the user out (reuse detection). Frontend must serialize refresh calls.
+- HTTPS, secure cookies in production and a real JWT_SECRET_KEY must be set at deployment (settings refuse the defaults outside development).
