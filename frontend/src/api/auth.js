@@ -10,12 +10,10 @@ export async function login({ email, password }) {
   return data
 }
 
+// Throws when the server cannot be reached: then the refresh cookie is still valid, so we must not pretend to be logged out.
 export async function logout() {
-  try {
-    await api('/auth/logout', { method: 'POST' })
-  } finally {
-    setAccessToken(null)
-  }
+  await api('/auth/logout', { method: 'POST' })
+  setAccessToken(null)
 }
 
 export const getMe = () => api('/users/me')

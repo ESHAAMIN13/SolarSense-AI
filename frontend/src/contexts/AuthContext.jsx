@@ -1,9 +1,11 @@
-﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+﻿import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import * as authApi from '../api/auth'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState(null)
   const [status, setStatus] = useState('loading') // loading | authenticated | anonymous
 
@@ -24,20 +26,23 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const login = useCallback(async (credentials) => {
-    await authApi.login(credentials)
-    setUser(await authApi.getMe())
-    setStatus('authenticated')
-  }, [])
+  const login = useCallback(
+    async (credentials) => {
+      await authApi.login(credentials)
+      queryClient.clear() // nothing cached from a previous user may be shown
+      setUser(await authApi.getMe())
+      setStatus('authenticated')
+    },
+    [queryClient],
+  )
 
+  // If the server cannot be reached this throws and the user stays logged in (the caller shows a message).
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout()
-    } finally {
-      setUser(null)
-      setStatus('anonymous')
-    }
-  }, [])
+    await authApi.logout()
+    queryClient.clear() // forget this user's data in the browser
+    setUser(null)
+    setStatus('anonymous')
+  }, [queryClient])
 
   const value = useMemo(() => ({ user, status, login, logout }), [user, status, login, logout])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
