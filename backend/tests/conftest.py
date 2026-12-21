@@ -38,16 +38,17 @@ class FakeCursor:
 class FakeCollection:
     """Tiny in-memory stand-in for a MongoDB collection (equality filters, $set only)."""
 
-    def __init__(self, unique_field=None):
-        self.docs, self.unique_field = [], unique_field
+    def __init__(self, unique=()):
+        self.docs, self.unique = [], unique        # unique: tuple of field tuples, e.g. (("system_id", "date"),)
 
     @staticmethod
     def _match(doc, flt):
         return all(doc.get(k) == v for k, v in flt.items())
 
     async def insert_one(self, doc):
-        if self.unique_field and any(d.get(self.unique_field) == doc.get(self.unique_field) for d in self.docs):
-            raise DuplicateKeyError("duplicate")
+        for fields in self.unique:
+            if any(all(d.get(f) == doc.get(f) for f in fields) for d in self.docs):
+                raise DuplicateKeyError("duplicate")
         doc = dict(doc)
         doc.setdefault("_id", ObjectId())
         self.docs.append(doc)
@@ -81,6 +82,11 @@ class FakeCollection:
                 n += 1
         return FakeUpdateResult(n)
 
+    async def delete_many(self, flt):
+        before = len(self.docs)
+        self.docs = [d for d in self.docs if not self._match(d, flt)]
+        return FakeDeleteResult(before - len(self.docs))
+
     async def delete_one(self, flt):
         for i, d in enumerate(self.docs):
             if self._match(d, flt):
@@ -91,8 +97,9 @@ class FakeCollection:
 
 class FakeDB:
     def __init__(self):
-        self.cols = {"users": FakeCollection(unique_field="email"),
-                     "refresh_tokens": FakeCollection(unique_field="token_hash")}
+        self.cols = {"users": FakeCollection(unique=(("email",),)),
+                     "refresh_tokens": FakeCollection(unique=(("token_hash",),)),
+                     "readings": FakeCollection(unique=(("system_id", "date"),))}
 
     def __getitem__(self, name):
         return self.cols.setdefault(name, FakeCollection())

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Runs against a REAL MongoDB, but only on purpose and only in a database whose name ends with _test.
 How to run (PowerShell, inside backend/, in a NEW terminal):
     $env:RUN_INTEGRATION="1"; $env:MONGODB_DB="solarsense_test"
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1",
 SYSTEM = {"name": "Home roof", "latitude": 28.42, "longitude": 70.30, "timezone": "Asia/Karachi",
           "dc_capacity_kw": 5.0, "tilt_deg": 28, "azimuth_deg": 180}
 PASSWORD = "a-long-test-password"
-TEST_COLLECTIONS = ("users", "solar_systems", "refresh_tokens")
+TEST_COLLECTIONS = ("users", "solar_systems", "refresh_tokens", "readings")
 COOKIE = "refresh_token"
 
 
@@ -95,5 +95,39 @@ def test_refresh_rotation_and_indexes_on_real_mongodb():
         info = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)[s.mongodb_db]["refresh_tokens"].index_information()
         assert info["token_hash_1"].get("unique") is True
         assert info["expires_at_1"]["expireAfterSeconds"] == 0             # expired tokens are deleted by MongoDB
+    finally:
+        cleanup(s)
+
+def test_readings_on_real_mongodb():
+    from datetime import date, timedelta
+
+    from app.config.settings import get_settings
+    from app.main import app
+
+    s = get_settings()
+    assert s.mongodb_db.endswith("_test"), "refusing to run: MONGODB_DB must end with _test"
+    day = (date.today() - timedelta(days=2)).isoformat()
+    body = {"actual_kwh": 18.5, "sky": "sunny", "panel_state": "clean"}
+    try:
+        with TestClient(app) as c:
+            _, a = new_user(c)
+            _, b = new_user(c)
+            sid = c.post("/api/v1/solar-systems", json=SYSTEM, headers=a).json()["id"]
+            url = f"/api/v1/solar-systems/{sid}/readings"
+
+            assert c.put(f"{url}/{day}", json=body, headers=a).status_code == 200
+            assert c.put(f"{url}/{day}", json={**body, "actual_kwh": 19.0}, headers=a).status_code == 200   # same day: replaced
+            listed = c.get(url, headers=a).json()
+            assert len(listed) == 1 and listed[0]["actual_kwh"] == 19.0
+
+            assert c.get(url, headers=b).status_code == 404
+            assert c.put(f"{url}/{day}", json=body, headers=b).status_code == 404
+            assert c.get(f"/api/v1/solar-systems/{sid}/calibration", headers=a).json()["status"] == "not_enough_data"
+
+            assert c.delete(f"/api/v1/solar-systems/{sid}", headers=a).status_code == 204     # also removes its readings
+
+        readings = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)[s.mongodb_db]["readings"]
+        assert readings.count_documents({}) == 0
+        assert readings.index_information()["system_id_1_date_1"].get("unique") is True
     finally:
         cleanup(s)

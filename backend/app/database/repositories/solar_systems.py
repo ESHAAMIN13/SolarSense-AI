@@ -1,4 +1,4 @@
-﻿"""Every query here is filtered by user_id: there is no way to read or change another user's system."""
+"""Every query here is filtered by user_id: there is no way to read or change another user's system."""
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ReturnDocument
@@ -13,6 +13,7 @@ def _oid(value):
 
 class SolarSystemRepository:
     def __init__(self, db):
+        self.db = db
         self.col = db["solar_systems"]
 
     async def count_for_user(self, user_id: ObjectId) -> int:

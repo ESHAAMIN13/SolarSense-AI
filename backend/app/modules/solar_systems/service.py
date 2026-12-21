@@ -2,6 +2,7 @@
 
 from bson import ObjectId
 
+from app.database.repositories.readings import ReadingRepository
 from app.database.repositories.solar_systems import SolarSystemRepository
 from app.modules.solar_systems.schemas import SolarSystemCreate, SolarSystemUpdate
 
@@ -36,4 +37,10 @@ async def update_system(repo: SolarSystemRepository, user_id: ObjectId, system_i
 
 
 async def delete_system(repo: SolarSystemRepository, user_id: ObjectId, system_id: str) -> bool:
-    return await repo.delete_owned(user_id, system_id)
+    system = await repo.get_owned(user_id, system_id)
+    if system is None:
+        return False
+    deleted = await repo.delete_owned(user_id, system_id)
+    if deleted:
+        await ReadingRepository(repo.db).delete_all_for_system(user_id, system["_id"])     # no orphaned readings
+    return deleted
