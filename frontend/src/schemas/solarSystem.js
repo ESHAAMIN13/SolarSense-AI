@@ -21,3 +21,12 @@ export const estimateSchema = z.object({
   soiling_loss_pct: num().min(0, 'Between 0 and 80').max(80, 'Between 0 and 80'),
   system_losses_pct: num().min(0, 'Between 0 and 60').max(60, 'Between 0 and 60'),
 })
+
+export const readingSchema = z.object({
+  date: z.string().min(1, 'Choose a date'),
+  actual_kwh: z.number('Enter a number').min(0, 'Cannot be negative').max(100000, 'Too large'),
+  sky: z.enum(['sunny', 'partly', 'cloudy'], 'Choose the sky'),
+  panel_state: z.enum(['clean', 'dusty', 'unknown']),
+  temp_air_c: z.number().min(-40, 'Between -40 and 60').max(60, 'Between -40 and 60').optional(),
+  notes: z.string().max(300, 'At most 300 characters').optional(),
+})

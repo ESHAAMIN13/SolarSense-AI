@@ -9,3 +9,8 @@ export function getEstimate(id, params) {
   const query = new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)]))
   return api(`/solar-systems/${id}/estimate?${query}`)
 }
+
+export const listReadings = (id) => api(`/solar-systems/${id}/readings`)
+export const saveReading = (id, date, body) => api(`/solar-systems/${id}/readings/${date}`, { method: 'PUT', body })
+export const deleteReading = (id, date) => api(`/solar-systems/${id}/readings/${date}`, { method: 'DELETE' })
+export const getCalibration = (id) => api(`/solar-systems/${id}/calibration`)

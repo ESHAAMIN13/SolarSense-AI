@@ -4,6 +4,9 @@ import { ApiError } from '../../api/client'
 import Alert from '../../components/common/Alert'
 import Button from '../../components/common/Button'
 import EstimateForm from '../../components/dashboard/EstimateForm'
+import CalibrationCard from '../../components/readings/CalibrationCard'
+import ReadingForm from '../../components/readings/ReadingForm'
+import ReadingsList from '../../components/readings/ReadingsList'
 import { useDeleteSystem, useSolarSystem } from '../../hooks/useSolarSystems'
 
 export default function SystemDetailPage() {
@@ -66,6 +69,22 @@ export default function SystemDetailPage() {
           )}
         </div>
         {remove.isError && <div className="mt-3"><Alert>Could not delete this system. Please try again.</Alert></div>}
+      </section>
+
+      <section className="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <h2 className="text-lg font-semibold">How accurate is the estimate for your system?</h2>
+        <CalibrationCard systemId={system.id} />
+      </section>
+
+      <section className="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <div>
+          <h2 className="text-lg font-semibold">Your real readings</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Add the energy your inverter made each day. The more days you add, the better the app learns your system and how much dust costs you.
+          </p>
+        </div>
+        <ReadingForm systemId={system.id} />
+        <ReadingsList systemId={system.id} />
       </section>
 
       <EstimateForm systemId={system.id} />
