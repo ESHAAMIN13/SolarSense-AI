@@ -36,14 +36,18 @@ class FakeCursor:
 
 
 class FakeCollection:
-    """Tiny in-memory stand-in for a MongoDB collection (equality filters, $set only)."""
+    """Tiny in-memory stand-in for a MongoDB collection (equality and $gt filters, $set only)."""
 
     def __init__(self, unique=()):
         self.docs, self.unique = [], unique        # unique: tuple of field tuples, e.g. (("system_id", "date"),)
 
     @staticmethod
     def _match(doc, flt):
-        return all(doc.get(k) == v for k, v in flt.items())
+        def ok(have, want):
+            if isinstance(want, dict) and "$gt" in want:
+                return have is not None and have > want["$gt"]
+            return have == want
+        return all(ok(doc.get(k), v) for k, v in flt.items())
 
     async def insert_one(self, doc):
         for fields in self.unique:

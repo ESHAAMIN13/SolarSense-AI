@@ -26,6 +26,9 @@ class Settings(BaseSettings):
 
     refresh_cookie_name: str = "refresh_token"
 
+    # How many reverse proxies (for example Nginx) sit in front of the app. 0 = none, use the direct connection address.
+    trusted_proxy_count: int = 0
+
     @property
     def cookie_secure(self) -> bool:
         """Refresh cookie is sent over HTTPS only, except in local development."""

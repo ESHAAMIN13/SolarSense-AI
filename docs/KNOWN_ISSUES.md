@@ -16,3 +16,6 @@
 - No email verification and no password reset yet.
 - Two browser tabs sending the same refresh token at the same time can log the user out (reuse detection). Frontend must serialize refresh calls.
 - HTTPS, secure cookies in production and a real JWT_SECRET_KEY must be set at deployment (settings refuse the defaults outside development).
+
+## Resolved (2026-12-25)
+- Login rate limiting: done (see docs/AUTHENTICATION_DESIGN.md). Remember TRUSTED_PROXY_COUNT when deploying behind Nginx.

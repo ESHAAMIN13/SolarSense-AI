@@ -24,3 +24,17 @@ Rules:
 - Unknown fields in request bodies are rejected (422). The owner (user_id) can never be set by the client.
 - The estimate response always carries is_estimate=true, measured=false, calibrated=false, model_version, assumptions and limitations.
 - Passwords and password hashes are never returned.
+
+## Readings and calibration (2026-12-25)
+| Method | Path | Auth | Purpose | Main errors |
+|---|---|---|---|---|
+| PUT | /solar-systems/{id}/readings/{date} | yes | Create or replace the real kWh of one day (body: actual_kwh, sky sunny/partly/cloudy, panel_state clean/dusty/unknown, temp_air_c optional, notes optional) | 404, 422 |
+| GET | /solar-systems/{id}/readings | yes | All readings of the system, newest first | 404 |
+| DELETE | /solar-systems/{id}/readings/{date} | yes | Delete one reading | 404 |
+| GET | /solar-systems/{id}/calibration | yes | Real readings against the ideal physics estimate, sunny days only; also the measured dust effect | 404 |
+
+Rules: one reading per system per day; a date in the future, older than 5 years, or an energy above capacity x 24 h is refused (422); deleting a system deletes its readings.
+Calibration status: not_enough_data (fewer than 5 sunny days), low_confidence (5 to 9), ok (10 or more). The dust figure needs at least 3 clean and 3 dusty sunny days.
+
+## Too many attempts
+POST /auth/login and POST /auth/register answer 429 with a Retry-After header when the rate limits are hit (see AUTHENTICATION_DESIGN.md).

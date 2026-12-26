@@ -28,3 +28,19 @@ Tested with in-memory tests and with a real MongoDB test database (backend/tests
 
 ## Not done yet (see PROJECT_STATUS.md)
 Login rate limiting, email verification, password reset, role-based admin endpoints, audit log, HTTPS/HSTS setup.
+
+## Rate limiting (added 2026-12-25)
+Failed logins are counted in MongoDB (collection rate_limit_events, one small document per event, deleted by a TTL index after 15 minutes).
+- per email + IP: 5 failures per 15 minutes
+- per IP: 30 failures per 15 minutes
+- per email from any IP: 20 failures per 15 minutes
+- registration: 10 tries per IP per hour
+The check runs BEFORE the password is looked at, so a correct password is also refused while blocked. The answer is 429 with a Retry-After header
+and the same message for known and unknown emails. A successful login clears the email + IP counter. Emails are stored only as a SHA-256 hash.
+
+### IMPORTANT for deployment
+The IP address comes from the direct connection. Behind Nginx (or any proxy) every user would look like the proxy's address and the per-IP limits
+would hit everybody at once. Set TRUSTED_PROXY_COUNT=1 (number of proxies in front) so that the entry our own proxy added to X-Forwarded-For is used.
+Never set it above the real number of proxies: a larger value lets an attacker choose his own address. With TRUSTED_PROXY_COUNT=0 the header is ignored.
+
+Known trade-off: a stranger who knows an email can make 20 failed attempts from many addresses and lock that email for 15 minutes.

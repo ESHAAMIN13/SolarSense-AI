@@ -20,7 +20,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("RUN_INTEGRATION") != "1",
 SYSTEM = {"name": "Home roof", "latitude": 28.42, "longitude": 70.30, "timezone": "Asia/Karachi",
           "dc_capacity_kw": 5.0, "tilt_deg": 28, "azimuth_deg": 180}
 PASSWORD = "a-long-test-password"
-TEST_COLLECTIONS = ("users", "solar_systems", "refresh_tokens", "readings")
+TEST_COLLECTIONS = ("users", "solar_systems", "refresh_tokens", "readings", "rate_limit_events")
 COOKIE = "refresh_token"
 
 
@@ -129,5 +129,27 @@ def test_readings_on_real_mongodb():
         readings = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)[s.mongodb_db]["readings"]
         assert readings.count_documents({}) == 0
         assert readings.index_information()["system_id_1_date_1"].get("unique") is True
+    finally:
+        cleanup(s)
+
+def test_login_rate_limit_on_real_mongodb():
+    from app.config.settings import get_settings
+    from app.main import app
+
+    s = get_settings()
+    assert s.mongodb_db.endswith("_test"), "refusing to run: MONGODB_DB must end with _test"
+    email = f"it-{uuid.uuid4().hex[:10]}@example.com"
+    login = lambda password: {"email": email, "password": password}  # noqa: E731
+    try:
+        with TestClient(app) as c:
+            assert c.post("/api/v1/auth/register", json=login(PASSWORD)).status_code == 201
+            assert [c.post("/api/v1/auth/login", json=login("wrong-password-123")).status_code for _ in range(5)] == [401] * 5
+            blocked = c.post("/api/v1/auth/login", json=login("wrong-password-123"))
+            assert blocked.status_code == 429 and blocked.headers["retry-after"] == "900"
+            assert c.post("/api/v1/auth/login", json=login(PASSWORD)).status_code == 429     # the right password is refused too
+
+        events = MongoClient(s.mongodb_uri, serverSelectionTimeoutMS=10000)[s.mongodb_db]["rate_limit_events"]
+        assert events.count_documents({}) >= 5
+        assert events.index_information()["expires_at_1"]["expireAfterSeconds"] == 0       # MongoDB removes old events
     finally:
         cleanup(s)
